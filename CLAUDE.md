@@ -80,7 +80,9 @@ HTML assembly) free of GTK so it stays unit-testable.
 `debian/control` — never pip-install them for the app. Note the venv has its
 own newer `markdown-it-py` / `Pygments` (pulled in by other tools), so local
 tests use newer libraries than users get; CI runs the tests with apt packages in
-bare `ubuntu:24.04` (minimum versions) and `ubuntu:rolling` (newest release) containers. To test locally against apt versions:
+bare `ubuntu:24.04` (minimum versions) and `ubuntu:rolling` (newest release) containers, plus
+`ubuntu:devel` (development release; `continue-on-error`, not a required check — an early
+warning only). To test locally against apt versions:
 `/usr/bin/python3 -m pytest -q -p no:cacheprovider`.
 
 **Minimum library versions (Ubuntu 24.04):** markdown-it-py 3.0.0,
@@ -408,6 +410,6 @@ is covered by `tests/test_package.py`.
 Runtime deps (system packages): `python3-gi`, `gir1.2-gtk-4.0`, `gir1.2-webkit-6.0`,
 `python3-markdown-it`, `python3-mdit-py-plugins`, `python3-markdown`, `python3-pygments`.
 Suggests: `asciidoctor`, `pandoc` (pandoc moved from Recommends: ~200 MB for optional
-flavors; the Flavor menu shows them as "(needs pandoc)" when missing). Both CI test jobs
-install both, so the Asciidoctor tests run against 2.0.20 and the newest release's version.
+flavors; the Flavor menu shows them as "(needs pandoc)" when missing). All CI test jobs
+install both, so the Asciidoctor tests run against 2.0.20 and the newest (and devel) release's version.
 Build deps: `debhelper dh-python pybuild-plugin-pyproject python3-all python3-setuptools`.

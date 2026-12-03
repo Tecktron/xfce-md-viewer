@@ -243,7 +243,8 @@ venv/bin/ruff format --check src/ tests/
 ```
 
 CI runs the tests with the apt-packaged libraries of Ubuntu 24.04 (the oldest
-versions the app supports) and of the newest Ubuntu release.
+versions the app supports) and of the newest Ubuntu release, plus the
+development release as an early warning (allowed to fail).
 
 ## Project layout
 
