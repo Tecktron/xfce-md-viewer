@@ -100,7 +100,7 @@ and to GitHub releases.
    `.github/workflows/build-deb.yml` attaches the `.deb`.
 6. **Other series:** when the noble build on Launchpad succeeds, use
    *Copy packages* on the PPA page to copy it to the other supported series
-   (currently resolute and stonking) with "Copy existing binaries".
+   (currently resolute, stonking and tenacious) with "Copy existing binaries".
 
 Never delete and recreate a pushed tag or release to re-run a workflow (tags may
 be protected); use `gh run rerun` or the workflow's *Run workflow* button.

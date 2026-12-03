@@ -141,6 +141,6 @@ Uploaded. Remaining steps:
   2. GitHub release:  publish release $VERSION (build-deb.yml attaches the .deb)
   3. Other series:    when the $SERIES build succeeds, open
                       $PPA_URL/+copy-packages
-                      and copy xfce-md-viewer $VERSION to resolute and stonking
+                      and copy xfce-md-viewer $VERSION to resolute, stonking and tenacious
                       ("Copy existing binaries").
 EOF
