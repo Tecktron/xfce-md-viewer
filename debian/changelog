@@ -1,3 +1,16 @@
+xfce-md-viewer (1.2.0) noble; urgency=low
+
+  * New: AsciiDoc documents (.adoc, .asciidoc) open when asciidoctor is
+    installed, shown in the chosen style with math (including AsciiMath),
+    Mermaid diagrams and the table of contents. The text/x-asciidoc MIME
+    type is installed so file managers offer the viewer for them.
+  * pandoc is now suggested instead of recommended, so apt no longer
+    installs it by default (about 200 MB); install it for the Pandoc,
+    CommonMark + Extensions, MultiMarkdown and R Markdown flavors.
+    Existing installs keep it.
+
+ -- Tecktron Studios <software@tecktron.net>  Wed, 02 Dec 2026 12:00:00 -0500
+
 xfce-md-viewer (1.1.0) noble; urgency=low
 
   * New: View → Show Source (Ctrl+U) shows the Markdown source, highlighted,
