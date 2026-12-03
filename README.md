@@ -59,7 +59,8 @@ sudo apt install xfce-md-viewer
 ```
 
 You get updates with the rest of your system. Supported Ubuntu releases:
-Noble (24.04 LTS), Resolute (26.04 LTS) and Stonking (26.10).
+Noble (24.04 LTS), Resolute (26.04 LTS), Stonking (26.10) and Tenacious (27.04,
+in development).
 
 ### From a .deb package
 

@@ -393,7 +393,7 @@ month into the man page `.TH` line (Craig's choice: release date = day of the ru
 commits "Release X.Y.Z" + annotated tag (reused if already on HEAD; another
 commit → abort) → `git archive HEAD` into `build/ppa/` → `debuild -S -sa` →
 `lintian --pedantic` (fails on E:) → y/N → `dput`. Uploads noble only; the other
-series (resolute, stonking) are copied on Launchpad ("Copy packages", same
+series (resolute, stonking, tenacious) are copied on Launchpad ("Copy packages", same
 version, existing binaries), so no `~series` suffixes. The script never pushes.
 `--dry-run`: unsigned build + lintian, no stamp/commit/tag/upload.
 Changelog maintainer MUST be `Tecktron Studios <software@tecktron.net>` (the
