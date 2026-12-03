@@ -11,8 +11,8 @@ contents. Plain GTK 4, so it follows your Xfce theme.
 ## Features
 
 - Multiple Markdown flavors: GitHub Flavored (default), CommonMark, original
-  Markdown.pl, PHP Markdown Extra — plus Pandoc Markdown, MultiMarkdown and
-  R Markdown when `pandoc` is installed
+  Markdown.pl, PHP Markdown Extra — plus Pandoc Markdown, CommonMark + Extensions,
+  MultiMarkdown and R Markdown when `pandoc` is installed
 - AsciiDoc documents (`.adoc`, `.asciidoc`) when `asciidoctor` is installed, with
   the same styles, math (including AsciiMath), diagrams and table of contents
 - Eight built-in CSS styles, plus your own (drop a `.css` file into
@@ -42,8 +42,11 @@ contents. Plain GTK 4, so it follows your Xfce theme.
 - Python 3.12+
 - GTK 4 and WebKitGTK 6.0, markdown-it-py, mdit-py-plugins, Python-Markdown and
   Pygments (all installed automatically with the .deb)
-- Optional: `pandoc`, for the Pandoc, MultiMarkdown and R Markdown flavors
-- Optional: `asciidoctor`, to view AsciiDoc documents
+- Optional, not installed with the viewer (see
+  [Optional: pandoc and Asciidoctor](#optional-pandoc-and-asciidoctor)):
+  - `pandoc`, for the Pandoc Markdown, CommonMark + Extensions, MultiMarkdown and
+    R Markdown flavors
+  - `asciidoctor`, to view AsciiDoc documents
 
 ## Installation
 
@@ -57,14 +60,6 @@ sudo apt install xfce-md-viewer
 
 You get updates with the rest of your system. Supported Ubuntu releases:
 Noble (24.04 LTS), Resolute (26.04 LTS) and Stonking (26.10).
-
-Optional extras are suggested packages, so apt doesn't install them unless you
-ask:
-
-```bash
-sudo apt install pandoc         # Pandoc, MultiMarkdown and R Markdown flavors
-sudo apt install asciidoctor    # AsciiDoc documents
-```
 
 ### From a .deb package
 
@@ -84,6 +79,27 @@ sudo make install          # installs to /usr
 sudo make uninstall        # removes it again
 ```
 
+### Optional: pandoc and Asciidoctor
+
+Two features need a package that the viewer doesn't install for you, whichever
+way you installed it:
+
+- **pandoc** adds four Markdown flavors: Pandoc Markdown, CommonMark + Extensions,
+  MultiMarkdown and R Markdown (see [Pandoc flavors](#pandoc-flavors)).
+
+  ```bash
+  sudo apt install pandoc
+  ```
+
+- **Asciidoctor** lets the viewer open AsciiDoc documents (see
+  [AsciiDoc documents](#asciidoc-documents)).
+
+  ```bash
+  sudo apt install asciidoctor
+  ```
+
+The viewer notices them the next time it starts (close all its windows first).
+
 ## Usage
 
 ```bash
@@ -96,6 +112,18 @@ md-viewer a.md b.md        # one window per file
 **View → Flavor** and **View → Style** change the current window. Your defaults
 for new windows (GitHub Flavored + GitHub to start) live in
 **Edit → Preferences**; windows you haven't switched by hand follow them.
+
+### Pandoc flavors
+
+With `pandoc` installed, four more flavors appear in View → Flavor:
+**Pandoc Markdown**, **CommonMark + Extensions**, **MultiMarkdown** and
+**R Markdown** (code chunks are shown, not run). They use pandoc's own math
+syntax, rendered offline like the rest.
+
+pandoc isn't installed with the viewer (it's about 200 MB); install it with
+`sudo apt install pandoc`. Without it, these flavors show as *(needs pandoc)* and
+can't be picked. If you upgrade from an earlier version that installed pandoc
+for you, it stays installed.
 
 ### Custom styles
 
