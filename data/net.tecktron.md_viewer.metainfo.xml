@@ -49,6 +49,18 @@
   </recommends>
 
   <releases>
+    <release version="1.2.0" date="2026-12-02">
+      <description>
+        <p>New features:</p>
+        <ul>
+          <li>Opens AsciiDoc documents when Asciidoctor is installed, in your chosen style with math, diagrams and a table of contents</li>
+        </ul>
+        <p>Changes:</p>
+        <ul>
+          <li>Pandoc is no longer installed by default; install it to use the Pandoc Markdown, CommonMark + Extensions, MultiMarkdown and R Markdown flavors</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.1.0" date="2026-11-16">
       <description>
         <p>New features:</p>
