@@ -13,6 +13,8 @@ contents. Plain GTK 4, so it follows your Xfce theme.
 - Multiple Markdown flavors: GitHub Flavored (default), CommonMark, original
   Markdown.pl, PHP Markdown Extra — plus Pandoc Markdown, MultiMarkdown and
   R Markdown when `pandoc` is installed
+- AsciiDoc documents (`.adoc`, `.asciidoc`) when `asciidoctor` is installed, with
+  the same styles, math (including AsciiMath), diagrams and table of contents
 - Eight built-in CSS styles, plus your own (drop a `.css` file into
   `~/.local/share/md-viewer/styles/`):
   - **GitHub**, **GitHub Light**, **GitHub Dark** and **GitHub Dark High Contrast**
@@ -41,6 +43,7 @@ contents. Plain GTK 4, so it follows your Xfce theme.
 - GTK 4 and WebKitGTK 6.0, markdown-it-py, mdit-py-plugins, Python-Markdown and
   Pygments (all installed automatically with the .deb)
 - Optional: `pandoc`, for the Pandoc, MultiMarkdown and R Markdown flavors
+- Optional: `asciidoctor`, to view AsciiDoc documents
 
 ## Installation
 
@@ -53,9 +56,15 @@ sudo apt install xfce-md-viewer
 ```
 
 You get updates with the rest of your system. Supported Ubuntu releases:
-Noble (24.04 LTS), Resolute (26.04 LTS) and Stonking (26.10). Install `pandoc`
-too if you want the Pandoc, MultiMarkdown and R Markdown flavors (apt installs
-it by default as a recommended package).
+Noble (24.04 LTS), Resolute (26.04 LTS) and Stonking (26.10).
+
+Optional extras are suggested packages, so apt doesn't install them unless you
+ask:
+
+```bash
+sudo apt install pandoc         # Pandoc, MultiMarkdown and R Markdown flavors
+sudo apt install asciidoctor    # AsciiDoc documents
+```
 
 ### From a .deb package
 
@@ -106,6 +115,22 @@ or dark code-highlighting theme (set in Preferences → Highlighting). Rendered 
 `<article>` as a card don't); code blocks are
 `<pre class="highlight"><code class="language-…">`. A user style with the same
 file name as a built-in one replaces it.
+
+### AsciiDoc documents
+
+With `asciidoctor` installed, AsciiDoc files (`.adoc`, `.asciidoc`) open just like
+Markdown files: from your file manager, File → Open (**AsciiDoc files** filter),
+drag and drop, Recent, or a link in another document. Asciidoctor renders them,
+and the viewer shows them in your chosen style instead of Asciidoctor's own, with
+admonitions, sidebars, callouts, the author line and the rest styled to match.
+
+- Math works when the document sets `:stem:`: LaTeX (`latexmath`) and AsciiMath,
+  rendered offline like Markdown math. `[source,mermaid]` blocks become diagrams.
+- The Flavor menu doesn't apply to AsciiDoc (it's greyed out); View → Show Source
+  shows the AsciiDoc text.
+- `include::` only reads files in the document's folder (and below).
+
+Without `asciidoctor`, opening an AsciiDoc file asks you to install it.
 
 ### Math and diagrams
 
@@ -188,8 +213,8 @@ venv/bin/ruff check src/ tests/
 venv/bin/ruff format --check src/ tests/
 ```
 
-CI runs the tests on Ubuntu 24.04 with the apt-packaged libraries, which are
-the oldest versions the app supports.
+CI runs the tests with the apt-packaged libraries of Ubuntu 24.04 (the oldest
+versions the app supports) and of the newest Ubuntu release.
 
 ## Project layout
 
@@ -198,6 +223,7 @@ bin/md-viewer          launcher script (used by make install)
 src/md_viewer/
   main.py              MdViewerApplication — single instance, opens files, recent menu
   flavors.py           Markdown flavors and their parser backends
+  asciidoc.py          AsciiDoc documents: runs Asciidoctor, keeps the parts the viewer shows
   highlight.py         pygments syntax highlighting: code blocks, source view, themes
   postprocess.py       heading ids, table of contents, math/diagram detection
   styles.py            CSS style discovery (built-in + user)
@@ -210,13 +236,14 @@ src/md_viewer/
   ui/menus.py          menu bar model, flavor/style submenus, keyboard shortcuts
   ui/preferences.py    Preferences window (General and Highlighting tabs)
   ui/shortcuts.py      Keyboard Shortcuts window (generated from ui/menus.py)
-data/                  .desktop, GSettings schema, AppStream metainfo, icons
+data/                  .desktop, GSettings schema, AppStream metainfo, AsciiDoc MIME type, icons
 data/styles/           built-in CSS styles (github*.css are generated — see tools/)
 data/icons/src/        icon source SVGs (small sizes / large sizes + scalable)
-tools/                 update_vendored.py: refresh vendored styles, KaTeX, Mermaid from npm
+tools/                 update_vendored.py: refresh vendored styles, KaTeX, Mermaid, AsciiMath from npm
                        render_icons.py: regenerate the PNG icons from data/icons/src/
 data/js/               the viewer's own page script (math/diagram rendering)
-data/vendor/           bundled KaTeX, Mermaid and the LaTeX style's fonts
+data/css/              the viewer's styling for AsciiDoc blocks (applied under the style)
+data/vendor/           bundled KaTeX, Mermaid, AsciiMath and the LaTeX style's fonts
 debian/                Debian packaging
 tests/                 pure unit tests (no GTK display needed)
 ```

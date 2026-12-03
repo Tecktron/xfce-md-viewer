@@ -1,7 +1,8 @@
-"""Assemble a complete, self-contained HTML document from Markdown text.
+"""Assemble a complete, self-contained HTML document from Markdown or AsciiDoc text.
 
 Pure (no GTK) so the whole pipeline is unit-testable:
-Markdown → flavor backend → post-processing → syntax highlighting → page with CSS + CSP.
+Markdown → flavor backend (or AsciiDoc → Asciidoctor) → post-processing →
+syntax highlighting → page with CSS + CSP.
 
 The page never runs scripts of its own (the CSP has no script-src). Math and
 diagrams are rendered by the viewer's own scripts in an isolated world; see
@@ -15,7 +16,9 @@ from __future__ import annotations
 import functools
 import html
 from dataclasses import dataclass, field
+from pathlib import Path
 
+from .asciidoc import render_asciidoc
 from .flavors import render_body
 from .highlight import (
     DEFAULT_THEMES,
@@ -26,7 +29,7 @@ from .highlight import (
     preview_css,
     source_css,
 )
-from .paths import vendor_dir
+from .paths import css_dir, vendor_dir
 from .postprocess import Heading, postprocess
 
 # Markdown can embed raw HTML, including <script>. Block all scripts and any
@@ -48,6 +51,7 @@ class Rendered:
     headings: list[Heading] = field(default_factory=list)
     has_math: bool = False
     has_mermaid: bool = False
+    has_asciimath: bool = False
 
 
 def content_security_policy(allow_remote_images: bool) -> str:
@@ -69,6 +73,9 @@ _TEMPLATE = """<!doctype html>
 <title>{title}</title>
 <style>
 {base_css}
+</style>
+<style>
+{format_css}
 </style>
 <style>
 {highlight_css}
@@ -162,6 +169,12 @@ def katex_css() -> str:
     return css.replace("url(fonts/", f"url({(katex / 'fonts').as_uri()}/")
 
 
+@functools.cache
+def asciidoc_css() -> str:
+    """Styling for AsciiDoc's own blocks (admonitions, sidebars, callouts, …)."""
+    return (css_dir() / "asciidoc.css").read_text(encoding="utf-8")
+
+
 def build_page(
     body_html: str,
     style_css: str,
@@ -171,12 +184,18 @@ def build_page(
     themes: Themes = DEFAULT_THEMES,
     allow_remote_images: bool = False,
     include_katex_css: bool = False,
+    format_css: str = "",
 ) -> str:
-    """Wrap an already-rendered body fragment in a full HTML page."""
+    """Wrap an already-rendered body fragment in a full HTML page.
+
+    *format_css*: styling for the document format's own markup (AsciiDoc), placed
+    before the style so the style can override it.
+    """
     return _TEMPLATE.format(
         csp=content_security_policy(allow_remote_images),
         title=html.escape(title),
         base_css=BASE_CSS,
+        format_css=format_css,
         highlight_css=highlight_css(scheme, themes),
         extra_css=katex_css() if include_katex_css else "",
         # A user style containing "</style" must not be able to close the element early.
@@ -196,7 +215,47 @@ def render_document(
     allow_remote_images: bool = False,
 ) -> Rendered:
     """Render Markdown *text* with *flavor_id* into a full page styled by *style_css*."""
-    processed = postprocess(render_body(text, flavor_id))
+    return _assemble(
+        render_body(text, flavor_id), style_css, title, scheme, themes=themes, allow_remote_images=allow_remote_images
+    )
+
+
+def render_asciidoc_document(
+    text: str,
+    base_dir: Path | None,
+    style_css: str,
+    title: str,
+    scheme: str = "auto",
+    *,
+    themes: Themes = DEFAULT_THEMES,
+    allow_remote_images: bool = False,
+) -> Rendered:
+    """Render AsciiDoc *text* (Asciidoctor) into a full page styled by *style_css*.
+
+    *base_dir*: the document's directory for ``include::`` (None: includes disabled).
+    """
+    return _assemble(
+        render_asciidoc(text, base_dir),
+        style_css,
+        title,
+        scheme,
+        themes=themes,
+        allow_remote_images=allow_remote_images,
+        format_css=asciidoc_css(),
+    )
+
+
+def _assemble(
+    body: str,
+    style_css: str,
+    title: str,
+    scheme: str,
+    *,
+    themes: Themes,
+    allow_remote_images: bool,
+    format_css: str = "",
+) -> Rendered:
+    processed = postprocess(body)
     page = build_page(
         highlight_code_blocks(processed.body),
         style_css,
@@ -205,18 +264,22 @@ def render_document(
         themes=themes,
         allow_remote_images=allow_remote_images,
         include_katex_css=processed.has_math,
+        format_css=format_css,
     )
-    return Rendered(page, processed.headings, processed.has_math, processed.has_mermaid)
+    return Rendered(page, processed.headings, processed.has_math, processed.has_mermaid, processed.has_asciimath)
 
 
-def build_source_page(text: str, title: str, scheme: str = "auto", themes: Themes = DEFAULT_THEMES) -> str:
-    """The Markdown *text* itself, highlighted, as a full page (View → Show Source)."""
+def build_source_page(
+    text: str, title: str, scheme: str = "auto", themes: Themes = DEFAULT_THEMES, *, plain: bool = False
+) -> str:
+    """The document *text* itself as a full page (View → Show Source): Markdown highlighted,
+    or *plain* (AsciiDoc)."""
     return _SOURCE_TEMPLATE.format(
         csp=CONTENT_SECURITY_POLICY,
         color_scheme=_COLOR_SCHEMES.get(scheme, "light dark"),
         title=html.escape(title),
         highlight_css=source_css(scheme, themes),
-        body=highlight_source(text),
+        body=highlight_source(text, plain=plain),
     )
 
 

@@ -23,13 +23,18 @@ def builtin_styles_dir() -> Path:
 
 
 def vendor_dir() -> Path:
-    """Bundled third-party assets (KaTeX, Mermaid)."""
+    """Bundled third-party assets (KaTeX, Mermaid, AsciiMath)."""
     return data_dir() / "vendor"
 
 
 def scripts_dir() -> Path:
     """The viewer's own page scripts (run in the isolated script world)."""
     return data_dir() / "js"
+
+
+def css_dir() -> Path:
+    """The viewer's own format stylesheets (e.g. AsciiDoc blocks), applied under the style."""
+    return data_dir() / "css"
 
 
 def user_styles_dir() -> Path:

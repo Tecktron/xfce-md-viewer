@@ -3,7 +3,7 @@
 // Injected by the viewer as a WebKit user script into the isolated "md-viewer"
 // script world (see ui/window.py). The document's own scripts are blocked by its
 // Content-Security-Policy and cannot see or call anything defined here.
-// KaTeX / Mermaid are injected into the same world only when a page needs them.
+// KaTeX / Mermaid / AsciiMath are injected into the same world only when a page needs them.
 "use strict";
 
 globalThis.mdViewer = {
@@ -15,12 +15,14 @@ globalThis.mdViewer = {
 
     if (globalThis.katex) {
       for (const el of document.querySelectorAll(".math.inline, .math.display, .math.block")) {
-        // Older pandoc wraps formulas in \( \) or \[ \]; KaTeX wants them bare.
-        const tex = el.textContent
-          .trim()
-          .replace(/^\\\(([\s\S]*)\\\)$/, "$1")
-          .replace(/^\\\[([\s\S]*)\\\]$/, "$1");
+        const source = el.textContent.trim();
         try {
+          // AsciiDoc AsciiMath (data-notation set by the viewer) becomes TeX first.
+          // Older pandoc wraps formulas in \( \) or \[ \]; KaTeX wants them bare.
+          const tex =
+            el.dataset.notation === "asciimath"
+              ? asciimathTexImg.AMTparseAMtoTeX(source)
+              : source.replace(/^\\\(([\s\S]*)\\\)$/, "$1").replace(/^\\\[([\s\S]*)\\\]$/, "$1");
           katex.render(tex, el, { displayMode: !el.classList.contains("inline"), throwOnError: false });
           summary.math++;
         } catch (e) {

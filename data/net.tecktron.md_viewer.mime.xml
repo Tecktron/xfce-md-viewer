@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AsciiDoc isn't in shared-mime-info (2.4, Ubuntu 24.04); installed whether or not
+     Asciidoctor is, so file managers associate .adoc files with the viewer. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="text/x-asciidoc">
+    <comment>AsciiDoc document</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.adoc"/>
+    <glob pattern="*.asciidoc"/>
+  </mime-type>
+</mime-info>

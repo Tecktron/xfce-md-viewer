@@ -15,8 +15,9 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk
 
 from . import APP_ID, APP_NAME, __version__
+from .asciidoc import asciidoctor_available
 from .flavors import pandoc_available
-from .links import MARKDOWN_EXTENSIONS, is_markdown_uri
+from .links import ASCIIDOC_EXTENSIONS, MARKDOWN_EXTENSIONS, is_document_uri
 from .paths import user_styles_dir
 from .renderer import prefer_gl_renderer
 from .settings import get_settings
@@ -58,6 +59,9 @@ class MdViewerApplication(Gtk.Application):
         self._recent_manager.connect("changed", lambda *_: self._refresh_recent_menu())
 
         self.pandoc_available = pandoc_available()
+        # AsciiDoc is supported only when Asciidoctor is installed (Debian Suggests);
+        # without it nothing about AsciiDoc shows (no filter, recent entries or links).
+        self.asciidoctor_available = asciidoctor_available()
         self.styles: dict[str, Style] = {}
         self._styles_monitor: Gio.FileMonitor | None = None
         self._styles_rescan_source = 0
@@ -151,14 +155,18 @@ class MdViewerApplication(Gtk.Application):
 
     def new_window(self, file: Gio.File | None = None) -> ViewerWindow:
         win = ViewerWindow(application=self)
+        win.present()  # first: a prompt from load_file needs a window on screen
         if file is not None:
             win.load_file(file)
-        win.present()
         return win
 
     def open_file(self, file: Gio.File, parent: Gtk.Window | None = None) -> None:
-        """Open *file* in *parent* if that window is still empty, otherwise in a new window."""
-        if isinstance(parent, ViewerWindow) and parent.is_empty():
+        """Open *file* in *parent* if that window is still empty, otherwise in a new window.
+
+        An AsciiDoc file without Asciidoctor goes to *parent* regardless: it only prompts
+        there (keeping *parent*'s document), so no window is opened just for the prompt.
+        """
+        if isinstance(parent, ViewerWindow) and (parent.is_empty() or parent.needs_asciidoctor(file)):
             parent.load_file(file)
         else:
             self.new_window(file)
@@ -179,7 +187,9 @@ class MdViewerApplication(Gtk.Application):
         items = [
             info
             for info in self._recent_manager.get_items()
-            if is_markdown_uri(info.get_uri()) and info.is_local() and info.exists()
+            if is_document_uri(info.get_uri(), asciidoc=self.asciidoctor_available)
+            and info.is_local()
+            and info.exists()
         ]
         items.sort(key=lambda info: info.get_modified().to_unix(), reverse=True)
         for info in items[:MAX_RECENT]:
@@ -208,6 +218,12 @@ class MdViewerApplication(Gtk.Application):
         all_filter.add_pattern("*")
         filters = Gio.ListStore.new(Gtk.FileFilter)
         filters.append(md_filter)
+        if self.asciidoctor_available:
+            adoc_filter = Gtk.FileFilter(name="AsciiDoc files")
+            adoc_filter.add_mime_type("text/x-asciidoc")
+            for ext in sorted(ASCIIDOC_EXTENSIONS):
+                adoc_filter.add_suffix(ext.removeprefix("."))
+            filters.append(adoc_filter)
         filters.append(all_filter)
 
         dialog = Gtk.FileDialog(title="Open Markdown File", filters=filters, default_filter=md_filter)

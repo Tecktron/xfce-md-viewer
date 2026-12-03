@@ -25,19 +25,38 @@ jobs:
       - name: Check formatting
         run: ruff format --check src/ tests/ tools/
 
-  # Runs on the oldest supported release with the apt-packaged runtime libraries,
-  # so tests cover the minimum versions users actually get.
+  # Runs with the apt-packaged runtime libraries of the oldest supported release
+  # (the minimum versions) and of the newest release (rolling), so tests cover
+  # the range of versions users actually get. Bare containers, not the runner
+  # image, so nothing preinstalled can hide a missing dependency.
   test:
-    name: Tests (Ubuntu 24.04 packages)
-    runs-on: ubuntu-24.04
+    name: Tests (${{ matrix.release }} packages)
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - release: Ubuntu 24.04
+            image: ubuntu:24.04
+          - release: newest Ubuntu
+            image: ubuntu:rolling
+    env:
+      DEBIAN_FRONTEND: noninteractive
     steps:
       - uses: actions/checkout@v4
       - name: Install system dependencies
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y \
+          apt-get update -q
+          apt-get install -y --no-install-recommends \
             python3-gi gir1.2-glib-2.0 python3-pytest \
             python3-markdown-it python3-mdit-py-plugins python3-markdown python3-pygments \
-            pandoc
+            pandoc asciidoctor make
+      - name: Show versions
+        run: |
+          . /etc/os-release && echo "$PRETTY_NAME"
+          /usr/bin/python3 --version
+          asciidoctor --version | head -1
+          pandoc --version | head -1
       - name: Run tests
         run: /usr/bin/python3 -m pytest tests/ -q

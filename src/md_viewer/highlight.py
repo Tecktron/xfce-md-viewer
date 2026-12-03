@@ -9,7 +9,8 @@ All backends emit code blocks in one of two shapes:
 ``<pre class="highlight"><code class="language-…">`` so styles only need to
 target one structure.
 
-:func:`highlight_source` colours a whole Markdown file for View → Show Source.
+:func:`highlight_source` colours a whole Markdown file for View → Show Source
+(AsciiDoc is shown plain: Pygments has no lexer for it).
 
 Colours come from two Pygments themes (:class:`Themes`), one for light pages and
 one for dark pages: the built-in defaults, or the user's choice in Preferences.
@@ -24,7 +25,7 @@ from dataclasses import dataclass
 
 from pygments import highlight
 from pygments.formatters import HtmlFormatter
-from pygments.lexers import MarkdownLexer, get_lexer_by_name
+from pygments.lexers import MarkdownLexer, TextLexer, get_lexer_by_name
 from pygments.styles import get_all_styles, get_style_by_name
 from pygments.token import Text
 from pygments.util import ClassNotFound
@@ -43,9 +44,13 @@ _CODE_BLOCK_RE = re.compile(
     re.DOTALL,
 )
 _CLASS_RE = re.compile(r'class="([^"]*)"')
+# Asciidoctor callout numbers: markup at the end of a code line. Lifted off before
+# highlighting (the lexer would escape them as code) and put back on the same line.
+_CALLOUTS_RE = re.compile(r'(?:\s*<b class="conum">\(\d+\)</b>)+\s*$')
 _FORMATTER = HtmlFormatter(nowrap=True)
 # stripnl=False: keep leading/trailing blank lines, so copying from the source view is exact.
 _MARKDOWN_LEXER = MarkdownLexer(stripnl=False)
+_TEXT_LEXER = TextLexer(stripnl=False)
 
 
 @functools.cache
@@ -102,12 +107,21 @@ def _highlight_match(match: re.Match[str]) -> str:
     lang = _language(match.group("pre_attrs"), match.group("code_attrs"))
     if lang is None or lang.lower() in _SKIP_LANGUAGES:
         return match.group(0)
+    lines = match.group("body").split("\n")
+    callouts = [found.group(0) if (found := _CALLOUTS_RE.search(line)) else "" for line in lines]
+    has_callouts = any(callouts)
     try:
-        lexer = get_lexer_by_name(lang.lower())
+        # With callouts, keep leading blank lines so output lines match input lines.
+        lexer = get_lexer_by_name(lang.lower(), stripnl=not has_callouts)
     except ClassNotFound:
         return match.group(0)
-    code = html.unescape(match.group("body"))
-    highlighted = highlight(code, lexer, _FORMATTER)
+    if has_callouts:
+        lines = [line.removesuffix(callout) for line, callout in zip(lines, callouts, strict=True)]
+    highlighted = highlight(html.unescape("\n".join(lines)), lexer, _FORMATTER)
+    if has_callouts:
+        # The formatter closes and reopens spans at line breaks, so line i is still line i.
+        out = highlighted.split("\n")
+        highlighted = "\n".join(line + callouts[i] if i < len(callouts) else line for i, line in enumerate(out))
     return f'<pre class="highlight"><code class="language-{html.escape(lang)}">{highlighted}</code></pre>'
 
 
@@ -116,10 +130,10 @@ def highlight_code_blocks(body_html: str) -> str:
     return _CODE_BLOCK_RE.sub(_highlight_match, body_html)
 
 
-def highlight_source(text: str) -> str:
+def highlight_source(text: str, *, plain: bool = False) -> str:
     """Markdown *text* as highlighted, HTML-escaped markup for a ``<pre>`` (fenced code is
-    coloured by its language)."""
-    return highlight(text, _MARKDOWN_LEXER, _FORMATTER)
+    coloured by its language). *plain*: escaped only, no colours (AsciiDoc)."""
+    return highlight(text, _TEXT_LEXER if plain else _MARKDOWN_LEXER, _FORMATTER)
 
 
 @functools.cache

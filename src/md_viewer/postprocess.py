@@ -32,6 +32,7 @@ class Processed:
     headings: list[Heading] = field(default_factory=list)
     has_math: bool = False
     has_mermaid: bool = False
+    has_asciimath: bool = False  # AsciiDoc AsciiMath formulas (converted to TeX by the page script)
 
 
 _PANDOC_MERMAID_RE = re.compile(r'<pre class="mermaid"><code>(.*?)</code></pre>', re.DOTALL)
@@ -90,4 +91,5 @@ def postprocess(body: str) -> Processed:
         headings=headings,
         has_math=bool(_MATH_RE.search(body)),
         has_mermaid='class="language-mermaid"' in body,
+        has_asciimath='data-notation="asciimath"' in body,
     )

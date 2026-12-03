@@ -8,6 +8,7 @@ Packages:
     latex.css            -> data/styles/latex.css + data/vendor/latex.css/fonts/ (Latin Modern woff2)
     katex                -> data/vendor/katex/         (katex.min.js, katex.min.css, fonts/*.woff2)
     mermaid              -> data/vendor/mermaid/       (mermaid.min.js)
+    asciimath            -> data/vendor/asciimath/     (asciimath-tex.js: AsciiMath -> TeX, as a classic script)
 
 Usage:
     tools/update_vendored.py                      # update every package to its latest version
@@ -266,7 +267,7 @@ def _style_install(package: str, tar: tarfile.TarFile, meta: dict) -> None:
 
 
 # ----------------------------------------------------------------------
-# katex / mermaid (copied into data/vendor/<package>/)
+# katex / mermaid / asciimath (copied into data/vendor/<package>/)
 # ----------------------------------------------------------------------
 
 
@@ -305,6 +306,40 @@ def _mermaid_install(tar: tarfile.TarFile, meta: dict) -> None:
     (target / "VERSION").write_text(meta["version"] + "\n", encoding="utf-8")
 
 
+# AsciiMath's TeX converter ships as an ES module; the viewer injects page scripts as
+# classic scripts, so its exports become one global (`asciimathTexImg`). Each pattern
+# must match, so an upstream change fails the update instead of shipping a broken file.
+_ASCIIMATH_EXPORT_REMOVALS = (
+    r"^export \{[^}]*\};\n",
+    r"^export default asciimathTexImg;\n?",
+)
+_ASCIIMATH_EXPORT_REWRITE = ("export const asciimathTexImg = {", "globalThis.asciimathTexImg = {")
+_SOURCE_MAP_RE = re.compile(r"^//# sourceMappingURL=.*$\n?", re.MULTILINE)
+_MODULE_SYNTAX_RE = re.compile(r"^\s*(?:import|export)\b", re.MULTILINE)
+
+
+def _asciimath_classic_script(js: str) -> str:
+    for pattern in _ASCIIMATH_EXPORT_REMOVALS:
+        js, count = re.subn(pattern, "", js, flags=re.MULTILINE)
+        if count != 1:
+            raise ValueError(f"asciimath: export pattern matched {count} times (expected 1): {pattern}")
+    old, new = _ASCIIMATH_EXPORT_REWRITE
+    if js.count(old) != 1:
+        raise ValueError(f"asciimath: expected text no longer in upstream: {old!r}")
+    js = _SOURCE_MAP_RE.sub("", js.replace(old, new))
+    if leftover := _MODULE_SYNTAX_RE.search(js):
+        raise ValueError(f"asciimath: module syntax left after conversion: {leftover.group(0).strip()!r}")
+    return js
+
+
+def _asciimath_install(tar: tarfile.TarFile, meta: dict) -> None:
+    script = _asciimath_classic_script(_read(tar, "dist/tex-img.js").decode("utf-8"))
+    target = _fresh_vendor_dir("asciimath")
+    (target / "asciimath-tex.js").write_text(script, encoding="utf-8")
+    (target / "LICENSE").write_bytes(_license_text(tar))
+    (target / "VERSION").write_text(meta["version"] + "\n", encoding="utf-8")
+
+
 # package -> (current-version reader, installer)
 PACKAGES: dict[str, tuple[Callable[[], str | None], Callable[[tarfile.TarFile, dict], None]]] = {
     **{
@@ -313,6 +348,7 @@ PACKAGES: dict[str, tuple[Callable[[], str | None], Callable[[tarfile.TarFile, d
     },
     "katex": (lambda: _vendor_current("katex"), _katex_install),
     "mermaid": (lambda: _vendor_current("mermaid"), _mermaid_install),
+    "asciimath": (lambda: _vendor_current("asciimath"), _asciimath_install),
 }
 
 

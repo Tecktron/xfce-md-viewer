@@ -2,7 +2,14 @@
 
 import pytest
 
-from md_viewer.links import LinkAction, classify_link, is_markdown_uri, strip_fragment
+from md_viewer.links import (
+    LinkAction,
+    classify_link,
+    is_asciidoc_uri,
+    is_document_uri,
+    is_markdown_uri,
+    strip_fragment,
+)
 
 DOC = "file:///home/u/docs/README.md"
 
@@ -52,3 +59,30 @@ def test_helpers():
     assert strip_fragment("file:///a.md#b") == "file:///a.md"
     assert is_markdown_uri("file:///a/b.markdown?x=1")
     assert not is_markdown_uri("file:///a/b.txt")
+
+
+# AsciiDoc opens in the viewer only when Asciidoctor is installed.
+@pytest.mark.parametrize("name", ["guide.adoc", "guide.ADOC", "guide.asciidoc"])
+def test_local_asciidoc_opens_in_viewer_with_asciidoctor(name):
+    assert classify_link(f"file:///home/u/docs/{name}", DOC, asciidoc=True) is LinkAction.OPEN_DOCUMENT
+
+
+def test_local_asciidoc_opens_externally_without_asciidoctor():
+    assert classify_link("file:///home/u/docs/guide.adoc", DOC) is LinkAction.OPEN_EXTERNAL
+    assert classify_link("file:///home/u/docs/guide.adoc", DOC, asciidoc=False) is LinkAction.OPEN_EXTERNAL
+
+
+def test_anchor_within_asciidoc_document_allowed():
+    doc = "file:///home/u/docs/guide.adoc"
+    assert classify_link(f"{doc}#_install", doc, asciidoc=True) is LinkAction.ALLOW
+
+
+def test_asciidoc_helpers():
+    assert is_asciidoc_uri("file:///a/b.adoc")
+    assert is_asciidoc_uri("file:///a/b.asciidoc#x")
+    assert not is_asciidoc_uri("file:///a/b.asc")  # usually a PGP signature
+    assert not is_asciidoc_uri("file:///a/b.md")
+    assert is_document_uri("file:///a/b.md", asciidoc=False)
+    assert is_document_uri("file:///a/b.adoc", asciidoc=True)
+    assert not is_document_uri("file:///a/b.adoc", asciidoc=False)
+    assert not is_document_uri("file:///a/b.txt", asciidoc=True)
