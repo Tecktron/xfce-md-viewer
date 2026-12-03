@@ -29,18 +29,26 @@ jobs:
   # (the minimum versions) and of the newest release (rolling), so tests cover
   # the range of versions users actually get. Bare containers, not the runner
   # image, so nothing preinstalled can hide a missing dependency.
+  # The development release (devel) is an early warning: it may break for
+  # reasons that aren't ours, so it's allowed to fail and isn't a required check.
   test:
     name: Tests (${{ matrix.release }} packages)
     runs-on: ubuntu-latest
     container: ${{ matrix.image }}
+    continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - release: Ubuntu 24.04
             image: ubuntu:24.04
+            experimental: false
           - release: newest Ubuntu
             image: ubuntu:rolling
+            experimental: false
+          - release: Ubuntu development release
+            image: ubuntu:devel
+            experimental: true
     env:
       DEBIAN_FRONTEND: noninteractive
     steps:
