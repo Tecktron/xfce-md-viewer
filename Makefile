@@ -37,9 +37,10 @@ install:
 	install -d $(DESTDIR)$(PREFIX)/share/xfce-md-viewer/styles
 	install -m 644 data/styles/*.css $(DESTDIR)$(PREFIX)/share/xfce-md-viewer/styles/
 
-	# Page scripts (ours) and vendored KaTeX / Mermaid
-	cp -r data/js data/vendor $(DESTDIR)$(PREFIX)/share/xfce-md-viewer/
-	find $(DESTDIR)$(PREFIX)/share/xfce-md-viewer/js $(DESTDIR)$(PREFIX)/share/xfce-md-viewer/vendor \
+	# Page scripts (ours), AsciiDoc block styling (ours) and vendored KaTeX / Mermaid / AsciiMath
+	cp -r data/js data/css data/vendor $(DESTDIR)$(PREFIX)/share/xfce-md-viewer/
+	find $(DESTDIR)$(PREFIX)/share/xfce-md-viewer/js $(DESTDIR)$(PREFIX)/share/xfce-md-viewer/css \
+		$(DESTDIR)$(PREFIX)/share/xfce-md-viewer/vendor \
 		-type d -exec chmod 755 {} + -o -type f -exec chmod 644 {} +
 
 	# GSettings schema
@@ -50,11 +51,16 @@ install:
 	install -d $(DESTDIR)$(PREFIX)/share/metainfo
 	install -m 644 data/$(APP_ID).metainfo.xml $(DESTDIR)$(PREFIX)/share/metainfo/
 
+	# AsciiDoc MIME type (always installed, like the .deb)
+	install -d $(DESTDIR)$(PREFIX)/share/mime/packages
+	install -m 644 data/$(APP_ID).mime.xml $(DESTDIR)$(PREFIX)/share/mime/packages/
+
 	# Post-install hooks (skipped when DESTDIR is set — package build handles these)
 ifeq ($(DESTDIR),)
 	glib-compile-schemas $(PREFIX)/share/glib-2.0/schemas/
 	gtk-update-icon-cache -f -t $(PREFIX)/share/icons/hicolor
 	update-desktop-database $(PREFIX)/share/applications 2>/dev/null || true
+	update-mime-database $(PREFIX)/share/mime
 endif
 
 uninstall:
@@ -69,8 +75,10 @@ uninstall:
 	rm -rf $(DESTDIR)$(PREFIX)/share/xfce-md-viewer/
 	rm -f  $(DESTDIR)$(PREFIX)/share/glib-2.0/schemas/$(APP_ID).gschema.xml
 	rm -f  $(DESTDIR)$(PREFIX)/share/metainfo/$(APP_ID).metainfo.xml
+	rm -f  $(DESTDIR)$(PREFIX)/share/mime/packages/$(APP_ID).mime.xml
 ifeq ($(DESTDIR),)
 	glib-compile-schemas $(PREFIX)/share/glib-2.0/schemas/
 	gtk-update-icon-cache -f -t $(PREFIX)/share/icons/hicolor
 	update-desktop-database $(PREFIX)/share/applications 2>/dev/null || true
+	update-mime-database $(PREFIX)/share/mime
 endif

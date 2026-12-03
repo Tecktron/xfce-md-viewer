@@ -22,8 +22,7 @@ Depends: ${python3:Depends},
          python3-mdit-py-plugins,
          python3-markdown,
          python3-pygments
-Recommends: pandoc
-Suggests: asciidoctor
+Suggests: asciidoctor, pandoc
 Description: GTK4 Markdown viewer for Xfce
  Markdown Viewer is a lightweight viewer (not an editor) for Markdown files,
  built with GTK4 and WebKitGTK for the Xfce desktop. Launch it with the

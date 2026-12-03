@@ -51,7 +51,7 @@ jobs:
           apt-get install -y --no-install-recommends \
             python3-gi gir1.2-glib-2.0 python3-pytest \
             python3-markdown-it python3-mdit-py-plugins python3-markdown python3-pygments \
-            pandoc asciidoctor
+            pandoc asciidoctor make
       - name: Show versions
         run: |
           . /etc/os-release && echo "$PRETTY_NAME"

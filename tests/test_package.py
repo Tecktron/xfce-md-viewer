@@ -1,8 +1,12 @@
 """Package metadata sanity checks (no GTK, no display)."""
 
 import re
+import shutil
+import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+import pytest
 
 import md_viewer
 from md_viewer.links import ASCIIDOC_EXTENSIONS
@@ -48,3 +52,34 @@ def test_asciidoc_mime_type_matches_the_viewer():
 
     install = (ROOT / "debian" / "install").read_text().splitlines()
     assert f"data/{mime_file} usr/share/mime/packages/" in [" ".join(line.split()) for line in install]
+
+
+def _deb_data_files() -> set[Path]:
+    """Files the .deb installs from debian/install and debian/manpages (relative to /)."""
+    entries = [line.split() for line in (ROOT / "debian" / "install").read_text().splitlines() if line.strip()]
+    entries += [
+        [page, f"usr/share/man/man{Path(page).suffix.removeprefix('.')}/"]
+        for page in (ROOT / "debian" / "manpages").read_text().split()
+    ]
+    files: set[Path] = set()
+    for source, destination in entries:
+        matches = sorted(ROOT.glob(source))
+        assert matches, f"debian/install source not found: {source}"
+        for path in matches:
+            target = Path(destination) / path.name
+            if path.is_dir():
+                files |= {target / item.relative_to(path) for item in path.rglob("*") if item.is_file()}
+            else:
+                files.add(target)
+    return files
+
+
+def test_make_install_installs_everything_the_deb_does(tmp_path):
+    make = shutil.which("make")
+    if make is None:
+        pytest.skip("make not installed")
+    subprocess.run(
+        [make, "-s", "install", f"DESTDIR={tmp_path}", "PREFIX=/usr"], cwd=ROOT, check=True, capture_output=True
+    )
+    installed = {path.relative_to(tmp_path) for path in tmp_path.rglob("*") if path.is_file()}
+    assert sorted(_deb_data_files() - installed) == []

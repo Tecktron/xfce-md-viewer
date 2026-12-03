@@ -1,8 +1,8 @@
 # xfce-md-viewer — Claude working guide
 
 GTK4 + WebKitGTK Markdown **viewer** (not an editor) for Xfce. It also shows
-AsciiDoc documents when Asciidoctor is installed — supported silently (no change
-to the app's name, description or About); see "AsciiDoc" below.
+AsciiDoc documents when Asciidoctor is installed — supported quietly: no change
+to the app's name, description or About; the README documents it. See "AsciiDoc" below.
 Packaging, CI and conventions are modelled on `~/Projects/repoman`.
 
 ---
@@ -403,6 +403,7 @@ is covered by `tests/test_package.py`.
 
 Runtime deps (system packages): `python3-gi`, `gir1.2-gtk-4.0`, `gir1.2-webkit-6.0`,
 `python3-markdown-it`, `python3-mdit-py-plugins`, `python3-markdown`, `python3-pygments`.
-Recommends: `pandoc`. Suggests: `asciidoctor` (both CI test jobs install it, so the
-Asciidoctor tests run against 2.0.20 and the newest release's version).
+Suggests: `asciidoctor`, `pandoc` (pandoc moved from Recommends: ~200 MB for optional
+flavors; the Flavor menu shows them as "(needs pandoc)" when missing). Both CI test jobs
+install both, so the Asciidoctor tests run against 2.0.20 and the newest release's version.
 Build deps: `debhelper dh-python pybuild-plugin-pyproject python3-all python3-setuptools`.
