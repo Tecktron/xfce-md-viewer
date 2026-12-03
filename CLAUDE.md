@@ -360,9 +360,12 @@ No `Adw.*`. No window positioning code — placement is the WM's job.
 
 ## Releasing
 
-The version lives in three places, kept in sync by `tests/test_package.py`:
-`src/md_viewer/__init__.py`, the top entry of `debian/changelog`, and a
-`<release>` in `data/net.tecktron.md_viewer.metainfo.xml`.
+The version lives in four places, kept in sync by `tests/test_package.py`:
+`src/md_viewer/__init__.py`, the top entry of `debian/changelog`, a
+`<release>` in `data/net.tecktron.md_viewer.metainfo.xml`, and the `.TH` line
+of `data/md-viewer.1`. The bump goes on a `release-X.Y.Z` branch + PR (`main`
+is protected: PR + passing CI; the admin role bypasses, so the script's
+"Release X.Y.Z" commit can be pushed straight to main; tags can't be moved or deleted).
 
 **Versioning:** this is a *native* Debian package (`debian/source/format` =
 `3.0 (native)`): the changelog version is the plain app version, e.g. `1.0.0`,

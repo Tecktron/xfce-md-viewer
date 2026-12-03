@@ -15,21 +15,30 @@ files open in the running instance. The view reloads automatically when a file
 changes on disk.
 .PP
 Several Markdown flavors are supported (GitHub Flavored, CommonMark, original
-Markdown, PHP Markdown Extra, and with
-.BR pandoc (1)
-installed Pandoc Markdown, MultiMarkdown and R Markdown), along with CSS styles,
-math, Mermaid diagrams, a table of contents and the document's Markdown source.
+Markdown and PHP Markdown Extra, plus four more with pandoc, below), along with
+CSS styles, math, Mermaid diagrams, a table of contents and the document's
+Markdown source.
 Choose them from the
 .B View
 menu, and set defaults in
 .BR "Edit \(-> Preferences" .
 Documents cannot run scripts or reach the network.
-.PP
-With
-.BR asciidoctor (1)
-installed, AsciiDoc documents (\fI.adoc\fR, \fI.asciidoc\fR) open as well, shown in
-the chosen style with math, diagrams and a table of contents; without it, opening
-one asks you to install it.
+.SS Optional packages
+These are not installed with the viewer; install them with
+.BR apt (8).
+The viewer notices them the next time it starts.
+.TP
+.B pandoc
+Adds the Pandoc Markdown, CommonMark + Extensions, MultiMarkdown and R Markdown
+flavors.
+Without it, they show as \(lqneeds pandoc\(rq in the
+.B View
+menu.
+.TP
+.B asciidoctor
+Opens AsciiDoc documents (\fI.adoc\fR, \fI.asciidoc\fR), shown in the chosen
+style with math, diagrams and a table of contents.
+Without it, opening one asks you to install it.
 .SH OPTIONS
 .TP
 .B \-\-version
