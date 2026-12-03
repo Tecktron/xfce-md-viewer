@@ -1,7 +1,7 @@
 name: Update vendored assets
 
 # Monthly check for new upstream releases of vendored packages (GitHub CSS,
-# Water.css, Simple.css, LaTeX.css, KaTeX, Mermaid). For each package with a new version, regenerate its files and
+# Water.css, Simple.css, LaTeX.css, KaTeX, Mermaid, AsciiMath). For each package with a new version, regenerate its files and
 # open a pull request for review and start CI on it.
 # Requires repo setting: Settings → Actions → General →
 # "Allow GitHub Actions to create and approve pull requests".
@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [github-markdown-css, water.css, simpledotcss, latex.css, katex, mermaid]
+        package: [github-markdown-css, water.css, simpledotcss, latex.css, katex, mermaid, asciimath]
     steps:
       - uses: actions/checkout@v4
 

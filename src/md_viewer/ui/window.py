@@ -12,6 +12,9 @@ View → Show Source (per window, not saved) renders the file itself, highlighte
 through the same pipeline; the TOC is hidden meanwhile (its ids only exist in
 the rendered page).
 
+AsciiDoc files (by extension) are rendered by Asciidoctor when the app found it
+at startup; without it, load_file() asks the user to install it and opens nothing.
+
 Page scripts: the document's CSP blocks all of its own scripts. The viewer's
 scripts (data/js/enhance.js, plus KaTeX / Mermaid only when the page needs
 them) are WebKit *user scripts* in the isolated world SCRIPT_WORLD. Globals
@@ -26,6 +29,7 @@ import html
 import json
 import logging
 import threading
+from pathlib import Path
 from typing import NamedTuple
 
 import gi
@@ -36,11 +40,11 @@ gi.require_version("WebKit", "6.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango, WebKit
 
 from .. import APP_ID, APP_NAME
-from ..document import Rendered, build_source_page, render_document
+from ..document import Rendered, build_source_page, render_asciidoc_document, render_document
 from ..flavors import DEFAULT_FLAVOR, FLAVORS, FlavorUnavailableError, RenderError
 from ..highlight import Themes
 from ..history import History
-from ..links import LinkAction, classify_link, strip_fragment
+from ..links import LinkAction, classify_link, is_asciidoc_uri, strip_fragment
 from ..paths import scripts_dir, vendor_dir
 from ..postprocess import Heading
 from ..settings import get_settings, highlight_themes
@@ -116,6 +120,7 @@ _USER_SCRIPTS = {
     "enhance": lambda: scripts_dir() / "enhance.js",
     "katex": lambda: vendor_dir() / "katex" / "katex.min.js",
     "mermaid": lambda: vendor_dir() / "mermaid" / "mermaid.min.js",
+    "asciimath": lambda: vendor_dir() / "asciimath" / "asciimath-tex.js",
 }
 
 
@@ -147,19 +152,28 @@ def _render_page(
     themes: Themes,
     *,
     source: bool,
+    asciidoc: bool,
+    base_dir: Path | None,
 ) -> tuple[Rendered | None, str | None]:
     """Worker-thread body: returns (rendered, None) or (None, error message). No GTK here.
 
-    *source*: show the Markdown itself (View → Show Source) instead of rendering it.
+    *source*: show the file itself (View → Show Source) instead of rendering it.
+    *asciidoc*: an AsciiDoc document (Asciidoctor; *flavor_id* doesn't apply).
+    *base_dir*: its local directory, for includes; None disables them.
     """
     scheme = style.scheme if style is not None else "auto"
     if source:
-        return Rendered(build_source_page(text, title, scheme, themes)), None
+        return Rendered(build_source_page(text, title, scheme, themes, plain=asciidoc)), None
     try:
         style_css = style.read_css() if style is not None else ""
-        rendered = render_document(
-            text, flavor_id, style_css, title, scheme, themes=themes, allow_remote_images=allow_remote_images
-        )
+        if asciidoc:
+            rendered = render_asciidoc_document(
+                text, base_dir, style_css, title, scheme, themes=themes, allow_remote_images=allow_remote_images
+            )
+        else:
+            rendered = render_document(
+                text, flavor_id, style_css, title, scheme, themes=themes, allow_remote_images=allow_remote_images
+            )
     except FlavorUnavailableError as exc:
         return None, f"{exc}. Choose another flavor in View → Flavor, or install pandoc."
     except (RenderError, OSError) as exc:
@@ -344,6 +358,8 @@ class ViewerWindow(Gtk.ApplicationWindow):
         for name in ("reload", "print", "find", "find-next", "find-previous", "source"):
             self.lookup_action(name).set_enabled(has_doc)
         self.lookup_action("back").set_enabled(self._history.can_go_back())
+        # Flavors are Markdown dialects: none applies to an AsciiDoc document.
+        self.lookup_action("flavor").set_enabled(not self._is_asciidoc())
         self.lookup_action("forward").set_enabled(self._history.can_go_forward())
         self.lookup_action("source-show").set_enabled(has_doc and not self._show_source)
         self.lookup_action("source-hide").set_enabled(self._show_source)
@@ -360,6 +376,12 @@ class ViewerWindow(Gtk.ApplicationWindow):
     def _styles(self) -> dict[str, Style]:
         app = self.get_application()
         return getattr(app, "styles", {})
+
+    def _asciidoctor_available(self) -> bool:
+        return getattr(self.get_application(), "asciidoctor_available", False)
+
+    def _is_asciidoc(self) -> bool:
+        return self._file is not None and is_asciidoc_uri(self._file.get_uri())
 
     def _effective_flavor(self) -> str:
         settings = get_settings()
@@ -412,9 +434,28 @@ class ViewerWindow(Gtk.ApplicationWindow):
         return self._file is None
 
     def load_file(self, file: Gio.File) -> None:
-        """Show *file* in this window (adds it to back/forward history)."""
+        """Show *file* in this window (adds it to back/forward history).
+
+        An AsciiDoc file without Asciidoctor isn't opened: the user is asked to install
+        it, and the window keeps what it showed (its document, or the empty state).
+        """
+        if self.needs_asciidoctor(file):
+            self._ask_for_asciidoctor(file)
+            return
         self._history.visit(file.get_uri())
         self._show_file(file)
+
+    def needs_asciidoctor(self, file: Gio.File) -> bool:
+        """True for an AsciiDoc file while Asciidoctor isn't installed (it can't be opened)."""
+        return is_asciidoc_uri(file.get_uri()) and not self._asciidoctor_available()
+
+    def _ask_for_asciidoctor(self, file: Gio.File) -> None:
+        name = file.get_basename() or file.get_uri()
+        Gtk.AlertDialog(
+            message="Asciidoctor is not installed",
+            detail=f"{name} is an AsciiDoc document. Install Asciidoctor (the asciidoctor package), then open it again.",
+            modal=True,
+        ).show(self)
 
     def reload(self, *, proportional: bool = False) -> None:
         """Re-read and re-render the current file, keeping the scroll position.
@@ -489,11 +530,24 @@ class ViewerWindow(Gtk.ApplicationWindow):
         settings = get_settings()
         allow_remote = settings.get_boolean("allow-remote-images") if settings else False
         themes, source = highlight_themes(), self._show_source
+        asciidoc = is_asciidoc_uri(file.get_uri())
+        path = file.get_path()
+        base_dir = Path(path).parent if path is not None else None
 
         scheme = style.scheme if style is not None else "auto"
 
         def work() -> None:
-            rendered, error = _render_page(text, title, flavor_id, style, allow_remote, themes, source=source)
+            rendered, error = _render_page(
+                text,
+                title,
+                flavor_id,
+                style,
+                allow_remote,
+                themes,
+                source=source,
+                asciidoc=asciidoc,
+                base_dir=base_dir,
+            )
             GLib.idle_add(self._on_rendered, generation, file, rendered, error, scroll, scheme, source)
 
         threading.Thread(target=work, daemon=True).start()
@@ -515,7 +569,9 @@ class ViewerWindow(Gtk.ApplicationWindow):
             self._show_message(f"Cannot render {name}: {html.escape(error or 'unknown error')}")
             return GLib.SOURCE_REMOVE
         self._page_is_source = source
-        self._install_page_scripts(math=rendered.has_math, mermaid=rendered.has_mermaid)
+        self._install_page_scripts(
+            math=rendered.has_math, mermaid=rendered.has_mermaid, asciimath=rendered.has_asciimath
+        )
         self._pending_enhance = scheme if (rendered.has_math or rendered.has_mermaid) else None
         self._populate_toc(rendered.headings)
         self._restore_scroll = scroll
@@ -524,11 +580,11 @@ class ViewerWindow(Gtk.ApplicationWindow):
         self._webview.load_html(rendered.page, file.get_uri())
         return GLib.SOURCE_REMOVE
 
-    def _install_page_scripts(self, *, math: bool, mermaid: bool) -> None:
+    def _install_page_scripts(self, *, math: bool, mermaid: bool, asciimath: bool) -> None:
         """Register only the user scripts this page needs (applies to the next load)."""
         manager = self._webview.get_user_content_manager()
         manager.remove_all_scripts()
-        for name, needed in (("enhance", True), ("katex", math), ("mermaid", mermaid)):
+        for name, needed in (("enhance", True), ("katex", math), ("mermaid", mermaid), ("asciimath", asciimath)):
             script = _user_script(name) if needed else None
             if script is not None:
                 manager.add_script(script)
@@ -697,7 +753,7 @@ class ViewerWindow(Gtk.ApplicationWindow):
             return True
 
         current = self._file.get_uri() if self._file is not None else None
-        link_action = classify_link(uri, current)
+        link_action = classify_link(uri, current, asciidoc=self._asciidoctor_available())
         if link_action is LinkAction.ALLOW and decision_type == WebKit.PolicyDecisionType.NAVIGATION_ACTION:
             decision.use()
             return True
@@ -738,8 +794,16 @@ class ViewerWindow(Gtk.ApplicationWindow):
         files = value.get_files()
         if not files:
             return False
-        self.load_file(files[0])
-        for extra in files[1:]:
+        # Files that can't open only prompt, here: no window is opened for them.
+        openable: list[Gio.File] = []
+        for file in files:
+            if self.needs_asciidoctor(file):
+                self._ask_for_asciidoctor(file)
+            else:
+                openable.append(file)
+        if openable:
+            self.load_file(openable[0])
+        for extra in openable[1:]:
             self.get_application().new_window(extra)
         return True
 

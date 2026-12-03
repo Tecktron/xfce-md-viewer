@@ -87,3 +87,15 @@ def test_pandoc_math_and_mermaid():
     result = postprocess(render_body("Inline $x^2$.\n\n```mermaid\ngraph TD; A-->B\n```\n", "pandoc"))
     assert result.has_math
     assert result.has_mermaid
+
+
+def test_asciimath_flag():
+    out = postprocess('<p><span class="math inline" data-notation="asciimath">sqrt(x)</span></p>')
+    assert out.has_math
+    assert out.has_asciimath
+
+
+def test_latexmath_is_not_asciimath():
+    out = postprocess('<p><span class="math inline" data-notation="latexmath">x</span></p>')
+    assert out.has_math
+    assert not out.has_asciimath

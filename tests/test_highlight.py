@@ -135,5 +135,42 @@ def test_highlight_source_is_escaped_and_exact():
     assert "&lt;script&gt;" in out
 
 
+def test_highlight_source_plain_is_escaped_and_exact():
+    out = highlight_source("\n\n= Title\n<script>alert(1)</script>\n", plain=True)
+    assert out == "\n\n= Title\n&lt;script&gt;alert(1)&lt;/script&gt;\n"  # no colours, nothing dropped
+
+
 def test_highlight_source_colours_fenced_code_by_language():
     assert '<span class="k">def</span>' in highlight_source("```python\ndef f(): pass\n```\n")
+
+
+# Asciidoctor callouts: <b class="conum"> markup at line ends inside the code.
+def test_callouts_survive_highlighting():
+    code = 'puts 1 # <b class="conum">(1)</b>\nx = 2 <b class="conum">(2)</b> <b class="conum">(3)</b>'
+    out = highlight_code_blocks(f'<pre class="highlight"><code class="language-ruby">{code}</code></pre>')
+    lines = out.split("\n")
+    assert lines[0].endswith('<span class="c1">#</span> <b class="conum">(1)</b>')  # comment still highlighted
+    assert lines[1].endswith('<span class="mi">2</span> <b class="conum">(2)</b> <b class="conum">(3)</b>')
+    assert "&lt;b" not in out  # not escaped as code
+
+
+def test_callouts_stay_on_their_line_after_blank_lines():
+    code = '\n\nx = 1\ny = """a\nb""" <b class="conum">(1)</b>\nz = 3 <b class="conum">(2)</b>'
+    out = highlight_code_blocks(f'<pre class="highlight"><code class="language-python">{code}</code></pre>')
+    body = out.split('<code class="language-python">', 1)[1]
+    lines = body.split("\n")
+    assert lines[0] == lines[1] == ""
+    assert lines[4].endswith(' <b class="conum">(1)</b>')
+    assert lines[5].endswith(' <b class="conum">(2)</b>')
+
+
+def test_escaped_callout_text_in_markdown_code_is_left_alone():
+    code = 'x = 1 &lt;b class="conum"&gt;(1)&lt;/b&gt;'
+    out = highlight_code_blocks(f'<pre><code class="language-python">{code}</code></pre>')
+    assert '<b class="conum">' not in out
+    assert "&lt;" in out
+
+
+def test_callouts_in_unknown_language_untouched():
+    block = '<pre class="highlight"><code class="language-nosuchlang">x <b class="conum">(1)</b></code></pre>'
+    assert highlight_code_blocks(block) == block

@@ -1,0 +1,443 @@
+/* xfce-md-viewer: AsciiDoc block styling.
+ *
+ * Added to AsciiDoc pages only, after the base CSS and before the chosen style,
+ * so styles (built-in or user) can override any of it. Colours derive from the
+ * style's own text colour (currentColor / color-mix) so it suits light and dark.
+ *
+ * Rules are scoped to Asciidoctor's #header / #content / #footnotes (as its own
+ * stylesheet does): the id outranks the styles' generic table and list rules,
+ * which would otherwise draw admonitions as data tables, renumber nested lists,
+ * etc. A style overrides these with the same ids. Rules for elements a style
+ * may style itself (kbd, …) use :where() — zero specificity — so the style wins.
+ */
+
+#header,
+#content,
+#footnotes {
+  --adoc-muted: color-mix(in srgb, currentColor 65%, transparent);
+  --adoc-rule: color-mix(in srgb, currentColor 20%, transparent);
+  --adoc-tint: color-mix(in srgb, currentColor 5%, transparent);
+  /* Mid-tones: readable on light and dark styles alike. */
+  --adoc-accent: #3b82f6;
+  --adoc-note: #3b82f6;
+  --adoc-tip: #1f9d55;
+  --adoc-important: #8b5cf6;
+  --adoc-warning: #bf8700;
+  --adoc-caution: #e5484d;
+}
+
+/* ---- Header: title, author / revision line, table of contents ---- */
+
+#header .details {
+  color: var(--adoc-muted);
+  font-size: 0.9em;
+  margin: 0 0 1.5em;
+}
+#header .details br {
+  display: none;
+}
+/* The line break after each <br> already renders as a space. */
+#header .details br + span::before {
+  content: "\2013\00a0";
+}
+#header #revnumber {
+  text-transform: capitalize;
+}
+
+#toc {
+  border: 1px solid var(--adoc-rule);
+  border-radius: 6px;
+  background: var(--adoc-tint);
+  padding: 0.75em 1.25em;
+  margin: 0 0 1.5em;
+  font-size: 0.95em;
+}
+#toctitle {
+  font-weight: 600;
+  margin-bottom: 0.4em;
+}
+#toc ul {
+  list-style: none;
+  padding-left: 0;
+  margin: 0;
+}
+#toc ul ul {
+  padding-left: 1.25em;
+}
+#toc li {
+  margin: 0.15em 0;
+}
+#toc a {
+  text-decoration: none;
+}
+
+/* ---- Block titles and boxed blocks ---- */
+
+#content .title {
+  color: var(--adoc-muted);
+  font-size: 0.9em;
+  font-weight: 600;
+  font-style: normal;
+  margin: 0 0 0.35em;
+}
+#content .imageblock > .title {
+  margin: 0.35em 0 0;
+  font-style: italic;
+  font-weight: normal;
+}
+
+#content .sidebarblock,
+#content .exampleblock > .content {
+  border: 1px solid var(--adoc-rule);
+  border-radius: 6px;
+  padding: 0.75em 1.25em;
+}
+#content .sidebarblock {
+  background: var(--adoc-tint);
+  margin: 1em 0;
+}
+#content .sidebarblock > .content > .title {
+  color: inherit;
+  font-size: 1.05em;
+}
+#content .exampleblock {
+  margin: 1em 0;
+}
+
+#content details {
+  margin: 1em 0;
+}
+#content details > summary.title {
+  cursor: pointer;
+  color: inherit;
+  font-size: inherit;
+}
+#content details > .content {
+  padding: 0.5em 0 0 1em;
+}
+
+/* No stray space inside boxes: Asciidoctor wraps every paragraph in a div. */
+#content :is(.sidebarblock > .content, .exampleblock > .content, .admonitionblock td.content, details > .content)
+  > :first-child,
+#content :is(.sidebarblock > .content, .exampleblock > .content, .admonitionblock td.content, details > .content)
+  > :first-child
+  > :first-child {
+  margin-top: 0;
+}
+#content :is(.sidebarblock > .content, .exampleblock > .content, .admonitionblock td.content, details > .content)
+  > :last-child,
+#content :is(.sidebarblock > .content, .exampleblock > .content, .admonitionblock td.content, details > .content)
+  > :last-child
+  > :last-child {
+  margin-bottom: 0;
+}
+
+/* ---- Admonitions: Asciidoctor writes a one-row table; shown as a callout box ---- */
+
+#content .admonitionblock {
+  --adoc-kind: var(--adoc-note);
+  margin: 1em 0;
+}
+#content .admonitionblock.tip {
+  --adoc-kind: var(--adoc-tip);
+}
+#content .admonitionblock.important {
+  --adoc-kind: var(--adoc-important);
+}
+#content .admonitionblock.warning {
+  --adoc-kind: var(--adoc-warning);
+}
+#content .admonitionblock.caution {
+  --adoc-kind: var(--adoc-caution);
+}
+#content .admonitionblock > table {
+  display: block;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  border: 0;
+  border-left: 0.25em solid var(--adoc-kind);
+  border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--adoc-kind) 8%, transparent);
+  padding: 0.6em 1em;
+  overflow: visible;
+}
+#content .admonitionblock :is(tbody, tr, td) {
+  display: block;
+  border: 0;
+  padding: 0;
+  background: none;
+  text-align: left;
+}
+#content .admonitionblock td.icon > .title {
+  color: var(--adoc-kind);
+  font-size: inherit;
+  margin-bottom: 0.25em;
+}
+#content .admonitionblock td.content > .title {
+  color: inherit;
+}
+
+/* ---- Code: literal blocks and callouts ---- */
+
+/* Literal blocks are a bare <pre> (listings are pre > code). A box for styles that
+ * only box pre > code (Water); a style's own pre rule wins (same specificity, later). */
+:where(#content .literalblock) pre {
+  background: var(--adoc-tint);
+  border-radius: 6px;
+  padding: 0.75em 1em;
+  overflow-x: auto;
+}
+
+#content b.conum {
+  color: var(--adoc-accent);
+  font-style: normal;
+  font-weight: 700;
+  -webkit-user-select: none; /* copying a listing leaves the markers out */
+  user-select: none;
+}
+#content .colist > ol {
+  list-style: none;
+  counter-reset: conum;
+  padding-left: 2.5em;
+}
+#content .colist > ol > li {
+  counter-increment: conum;
+  position: relative;
+}
+#content .colist > ol > li::before {
+  content: "(" counter(conum) ")";
+  position: absolute;
+  left: -2.5em;
+  width: 2em;
+  text-align: right;
+  color: var(--adoc-accent);
+  font-family: ui-monospace, monospace;
+  font-weight: 700;
+}
+
+/* ---- Lists ---- */
+
+/* The numbering Asciidoctor asks for, not the style's nested-list defaults. */
+#content ol.arabic {
+  list-style-type: decimal;
+}
+#content ol.decimal {
+  list-style-type: decimal-leading-zero;
+}
+#content ol.loweralpha {
+  list-style-type: lower-alpha;
+}
+#content ol.upperalpha {
+  list-style-type: upper-alpha;
+}
+#content ol.lowerroman {
+  list-style-type: lower-roman;
+}
+#content ol.upperroman {
+  list-style-type: upper-roman;
+}
+#content ol.lowergreek {
+  list-style-type: lower-greek;
+}
+
+/* Checklist items carry their own ✓ / ❏ (or checkbox): no bullet as well. */
+#content ul.checklist {
+  list-style: none;
+  padding-left: 1.25em;
+}
+
+#content dt {
+  font-weight: 600;
+}
+/* Descriptions are prose (the LaTeX style centres every <dd>, for equations). */
+#content .dlist dd {
+  text-align: left;
+}
+
+/* Horizontal description list: a two-column table without the data-table look. */
+#content .hdlist > table {
+  display: table;
+  width: auto;
+  margin: 1em 0;
+  border: 0;
+  background: none;
+}
+#content .hdlist :is(tr, td) {
+  border: 0;
+  background: none;
+}
+#content .hdlist td {
+  padding: 0.2em 1.25em 0.2em 0;
+  vertical-align: top;
+  text-align: left;
+}
+#content .hdlist td.hdlist1 {
+  font-weight: 600;
+  white-space: nowrap;
+}
+#content .hdlist td.hdlist2 > :first-child {
+  margin-top: 0;
+}
+#content .hdlist td.hdlist2 > :last-child {
+  margin-bottom: 0;
+}
+
+/* ---- Quotes and verse ---- */
+
+#content :is(.quoteblock, .verseblock) .attribution {
+  color: var(--adoc-muted);
+  font-size: 0.9em;
+  text-align: right;
+  margin: 0.25em 0 1em;
+}
+#content :is(.quoteblock, .verseblock) .attribution cite {
+  font-style: italic;
+}
+/* A poem, not code: Asciidoctor keeps the line breaks in a <pre>. */
+#content .verseblock > pre.content {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+  white-space: pre-wrap;
+  background: none;
+  border: 0;
+  border-left: 0.25em solid var(--adoc-rule);
+  border-radius: 0;
+  padding: 0 1em;
+  margin: 1em 0 0;
+  overflow: visible;
+}
+
+/* ---- Tables ---- */
+
+#content table.tableblock.stretch {
+  display: table;
+  width: 100%;
+}
+#content table.tableblock > caption.title {
+  caption-side: top;
+  text-align: left;
+}
+/* Asciidoctor already writes "Table N."; the LaTeX style would add it again. */
+#content table.tableblock > caption::before {
+  content: none;
+}
+#content p.tableblock {
+  margin: 0;
+}
+#content p.tableblock + p.tableblock {
+  margin-top: 0.75em;
+}
+#content table.frame-none {
+  border: 0;
+}
+#content table.grid-none :is(th, td) {
+  border: 0;
+}
+#content :is(th, td).halign-left {
+  text-align: left;
+}
+#content :is(th, td).halign-center {
+  text-align: center;
+}
+#content :is(th, td).halign-right {
+  text-align: right;
+}
+#content :is(th, td).valign-top {
+  vertical-align: top;
+}
+#content :is(th, td).valign-middle {
+  vertical-align: middle;
+}
+#content :is(th, td).valign-bottom {
+  vertical-align: bottom;
+}
+
+/* ---- Built-in roles and inline macros ---- */
+
+#content .text-left {
+  text-align: left;
+}
+#content .text-center {
+  text-align: center;
+}
+#content .text-right {
+  text-align: right;
+}
+#content .paragraph.lead > p {
+  font-size: 1.2em;
+  line-height: 1.5;
+}
+#content .underline {
+  text-decoration: underline;
+}
+#content .overline {
+  text-decoration: overline;
+}
+#content .line-through {
+  text-decoration: line-through;
+}
+#content .big {
+  font-size: larger;
+}
+#content .small {
+  font-size: smaller;
+}
+#content .nowrap {
+  white-space: nowrap;
+}
+#content .pre-wrap {
+  white-space: pre-wrap;
+}
+
+/* btn:[…] is text in brackets, not a real button (Simple styles any .button as one). */
+#content b.button {
+  border: 0;
+  background: none;
+  color: inherit;
+  padding: 0;
+  line-height: inherit;
+  text-decoration: none;
+  cursor: auto;
+}
+#content b.button::before {
+  content: "[";
+  padding: 0 0.15em 0 0.1em;
+  color: var(--adoc-muted);
+}
+#content b.button::after {
+  content: "]";
+  padding: 0 0.1em 0 0.15em;
+  color: var(--adoc-muted);
+}
+#content .menuseq b.caret {
+  color: var(--adoc-muted);
+  font-weight: normal;
+}
+:where(#content) kbd {
+  display: inline-block;
+  padding: 0 0.35em;
+  border: 1px solid var(--adoc-rule);
+  border-radius: 4px;
+  box-shadow: inset 0 -1px 0 var(--adoc-rule);
+  background: var(--adoc-tint);
+  font-family: ui-monospace, monospace;
+  font-size: 0.85em;
+  line-height: 1.5;
+}
+
+/* ---- Footnotes ---- */
+
+#footnotes {
+  font-size: 0.875em;
+  margin-top: 2em;
+}
+#footnotes > hr {
+  width: 20%;
+  margin: 1em 0;
+}
+#footnotes .footnote {
+  margin: 0.25em 0;
+}

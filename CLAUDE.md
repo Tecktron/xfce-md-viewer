@@ -1,6 +1,8 @@
 # xfce-md-viewer — Claude working guide
 
-GTK4 + WebKitGTK Markdown **viewer** (not an editor) for Xfce.
+GTK4 + WebKitGTK Markdown **viewer** (not an editor) for Xfce. It also shows
+AsciiDoc documents when Asciidoctor is installed — supported silently (no change
+to the app's name, description or About); see "AsciiDoc" below.
 Packaging, CI and conventions are modelled on `~/Projects/repoman`.
 
 ---
@@ -77,12 +79,12 @@ HTML assembly) free of GTK so it stays unit-testable.
 `--system-site-packages`). Runtime deps are apt packages listed in
 `debian/control` — never pip-install them for the app. Note the venv has its
 own newer `markdown-it-py` / `Pygments` (pulled in by other tools), so local
-tests use newer libraries than users get; CI on ubuntu-24.04 with apt packages
-covers the minimum versions. To test locally against apt versions:
+tests use newer libraries than users get; CI runs the tests with apt packages in
+bare `ubuntu:24.04` (minimum versions) and `ubuntu:rolling` (newest release) containers. To test locally against apt versions:
 `/usr/bin/python3 -m pytest -q -p no:cacheprovider`.
 
 **Minimum library versions (Ubuntu 24.04):** markdown-it-py 3.0.0,
-mdit-py-plugins 0.4.0, pandoc 3.1.3. Don't use APIs newer than these.
+mdit-py-plugins 0.4.0, pandoc 3.1.3, asciidoctor 2.0.20. Don't use APIs newer than these.
 
 ---
 
@@ -102,23 +104,38 @@ src/md_viewer/
                   highlight_css(scheme, themes) = light + dark (prefers-color-scheme) — custom
                   themes also paint `.markdown-body pre.highlight` bg/text (so dark themes stay
                   readable on light styles); defaults keep each style's code background.
-                  highlight_source() = whole file via MarkdownLexer(stripnl=False) for the
-                  source view; available_themes() read at runtime (24.04's Pygments differs),
+                  highlight_source(plain=) = whole file via MarkdownLexer(stripnl=False) for the
+                  source view, or TextLexer for AsciiDoc (Pygments has no AsciiDoc lexer);
+                  available_themes() read at runtime (24.04's Pygments differs),
                   resolve_theme() falls back to the defaults.
   styles.py       discover_styles() → {id: Style}; built-ins + ~/.local/share/md-viewer/styles/
                   (user wins on id clash); name/description from leading /* name: … */ comment.
-  document.py     build_page() / render_document(); CONTENT_SECURITY_POLICY blocks scripts
-                  and network; style CSS escaped so it can't close </style>.
-                  build_source_page() (View → Show Source) and build_theme_preview()
+  document.py     build_page() / render_document() / render_asciidoc_document() (both share
+                  _assemble()); CONTENT_SECURITY_POLICY blocks scripts and network; style CSS
+                  escaped so it can't close </style>. CSS order: base < format_css
+                  (asciidoc_css(), AsciiDoc pages only) < highlight < KaTeX < style.
+                  build_source_page(plain=) (View → Show Source) and build_theme_preview()
                   (Preferences preview) — same CSP, no style CSS.
+  asciidoc.py     asciidoctor_available(); run_asciidoctor(text, base_dir) → Asciidoctor's full
+                  page (subprocess, 30 s timeout; forced attributes stylesheet!, nofooter,
+                  icons!, source-highlighter!, relfilesuffix=.adoc; safe mode "safe" +
+                  --base-dir = the document's folder, or "secure" with no local folder =
+                  no includes). page_body() — Craig's design: parse that page with stdlib
+                  html.parser (no regex on HTML) and keep only #header / #content /
+                  #footnotes; math delimiters become <span class="math … "
+                  data-notation="latexmath|asciimath"> only where MathJax would render them
+                  (:stem: set, not in pre/code/…, not under nostem/nolatexmath/noasciimath).
   paths.py        data_dir() (repo data/ in dev, /usr/share/xfce-md-viewer installed),
-                  builtin_styles_dir(), user_styles_dir()
+                  builtin_styles_dir(), user_styles_dir(), vendor_dir(), scripts_dir(),
+                  css_dir()
   settings.py     get_settings() → Gio.Settings | None (None when schema not installed);
                   highlight_themes() → Themes from the highlight-* keys
   renderer.py     prefer_gl_renderer(environ, gtk_version): GTK-free; main() calls it before
                   the app starts. See "Theming notes" for why.
-  links.py        classify_link(target, current) → LinkAction (ALLOW in-page anchor,
-                  OPEN_DOCUMENT local .md, OPEN_EXTERNAL file/web/mail, BLOCK other schemes)
+  links.py        classify_link(target, current, asciidoc=) → LinkAction (ALLOW in-page
+                  anchor, OPEN_DOCUMENT local .md — and .adoc/.asciidoc when asciidoc=True,
+                  i.e. Asciidoctor installed —, OPEN_EXTERNAL file/web/mail, BLOCK other
+                  schemes). is_markdown_uri / is_asciidoc_uri / is_document_uri(asciidoc=).
   history.py      History — browser-style back/forward list of file URIs
   ui/menus.py     ACCELS (all shortcuts, registered once by the app);
                   build_menu_model(recent, flavor, style menus) — one model shared by all
@@ -141,20 +158,34 @@ src/md_viewer/
 data/styles/      built-in styles — see "Built-in styles (8)". All but plain.css are
                   GENERATED by tools/update_vendored.py; never hand-edit, change
                   STYLE_PACKAGES in the script and re-run.
-data/vendor/      katex/ (js, css, woff2 fonts), mermaid/ (mermaid.min.js) and latex.css/
-                  (Latin Modern woff2 fonts for the LaTeX style), each with
+data/vendor/      katex/ (js, css, woff2 fonts), mermaid/ (mermaid.min.js), latex.css/
+                  (Latin Modern woff2 fonts for the LaTeX style) and asciimath/
+                  (asciimath-tex.js: npm asciimath's tex-img AMTparseAMtoTeX, ES module
+                  rewritten to the global `asciimathTexImg`), each with
                   LICENSE and VERSION — vendored by tools/update_vendored.py; never hand-edit.
 data/js/enhance.js
                   OUR page script (mdViewer.enhance / scrollToId), runs in SCRIPT_WORLD.
+data/css/asciidoc.css
+                  OUR styling for AsciiDoc blocks (admonitions, sidebars, callouts, header/
+                  author line, lists, tables, roles). Every selector is scoped to
+                  #header / #content / #footnotes / #toc (outranks the styles' generic table
+                  and list rules; enforced by a test in test_document.py); fallbacks a style
+                  should win use :where(). Colours from currentColor / color-mix() and
+                  mid-tone hues — no light-dark()/media queries (fixed-dark styles don't
+                  follow the system scheme). Check changes against all 8 styles.
+data/net.tecktron.md_viewer.mime.xml
+                  defines text/x-asciidoc (*.adoc, *.asciidoc; not *.asc) — absent from
+                  24.04's shared-mime-info. Always installed (its dpkg trigger rebuilds the
+                  MIME database); the .desktop lists the type.
 src/md_viewer/postprocess.py
                   postprocess(body) → Processed: normalises pandoc mermaid and ```math,
                   adds unique GitHub-style heading ids (keeps existing), collects
-                  headings for the TOC, flags has_math / has_mermaid.
+                  headings for the TOC, flags has_math / has_mermaid / has_asciimath.
 data/icons/        hicolor PNGs 16–256 + scalable SVG, GENERATED by tools/render_icons.py from
                   data/icons/src/: -small.svg (smooth "MD", 16–48 px) and the main SVG
                   (pixel "MD" from the original 32 px icon; 64–256 px and scalable).
 tools/update_vendored.py
-                  stdlib-only; packages github-markdown-css, katex, mermaid; verifies npm
+                  stdlib-only; packages the styles, katex, mermaid, asciimath; verifies npm
                   sha512 integrity; reads only named tar members; --check [PKG] exits 1
                   when outdated; `update_vendored.py PKG VERSION` pins a version.
 tools/ppa-release.sh
@@ -163,8 +194,8 @@ tools/ppa-release.sh
 
 ## Vendored assets
 
-`.github/workflows/update-vendored.yml` runs monthly (15th, 15:00 UTC) as a matrix over all six
-packages (github-markdown-css, water.css, simpledotcss, latex.css, katex, mermaid); each with a new release gets its own PR (branch `vendored/PKG-VERSION`). Needs the repo setting
+`.github/workflows/update-vendored.yml` runs monthly (15th, 15:00 UTC) as a matrix over all seven
+packages (github-markdown-css, water.css, simpledotcss, latex.css, katex, mermaid, asciimath); each with a new release gets its own PR (branch `vendored/PKG-VERSION`). Needs the repo setting
 "Allow GitHub Actions to create and approve pull requests". PRs opened with
 `GITHUB_TOKEN` don't fire `pull_request` workflows, so the job then runs
 `gh workflow run ci.yml --ref <branch>` (ci.yml has `workflow_dispatch`; needs
@@ -209,6 +240,19 @@ files is recorded in `debian/copyright`.
   fraction of the page, since the two views' heights differ. With no document both items
   are hidden (both actions disabled).
 
+- **AsciiDoc** (rule: with Asciidoctor installed every AsciiDoc feature shows; without
+  it none does — only the MIME type is always installed). The app checks
+  `asciidoctor_available` once at startup (like pandoc); windows read it via
+  `getattr`. Installed: Open dialog "AsciiDoc files" filter, .adoc in Recent, .adoc
+  links open in the viewer. Missing: `ViewerWindow.needs_asciidoctor(file)` →
+  `load_file()` shows a `Gtk.AlertDialog` asking to install it and changes nothing
+  (the window keeps its document or empty state). Open (`app.open_file`) and drops
+  send such files to the current window to prompt, so no window opens just for the
+  prompt; double-click / CLI still open one (the prompt needs a window).
+  The renderer is chosen by extension in `_on_contents_loaded`; `win.flavor` is
+  disabled for AsciiDoc (greys out the Flavor items); the source view is plain text.
+  The document's own `:toc:` box shows alongside the TOC pane (accepted).
+
 **Manual test harness:** GTK/WebKit wiring isn't unit-tested. To exercise it,
 drive a real window in-process (create `MdViewerApplication`, swap its
 `activate` handler, step with `GLib.timeout_add`, inspect via
@@ -239,11 +283,15 @@ prevention, so don't rely on xdotool keys/clicks.
 - `document.render_document()` returns `Rendered(page, headings, has_math, has_mermaid)`.
   KaTeX CSS is inlined only when `has_math`, with font URLs rewritten to the bundled
   `file://` fonts; the CSP allows `font-src file:` (still no script-src).
+- AsciiDoc math: asciidoc.page_body() marks formulas with `data-notation`; enhance.js
+  converts AsciiMath to TeX with the vendored `asciimathTexImg.AMTparseAMtoTeX`, then
+  KaTeX renders everything. AsciiMath sets has_math too (KaTeX CSS + script) and
+  has_asciimath (the asciimath script).
 - GFM math: `dollarmath_plugin(allow_space=False, allow_digits=False)` — GitHub-like,
   "$5 or $10" stays text. `double_inline` is OFF (it emits <div> inside <p>).
   Pandoc runs with `--katex`. CommonMark/original/Extra have no math (per spec).
 - Window: `_install_page_scripts()` before each load_html (enhance.js always;
-  KaTeX/Mermaid only when needed; UserScript objects cached per process via
+  KaTeX/Mermaid/AsciiMath only when needed; UserScript objects cached per process via
   `_user_script`). On load FINISHED, `mdViewer.enhance({scheme})` runs via
   `call_async_javascript_function` in SCRIPT_WORLD; scroll restore and find
   re-run happen in `_after_page_ready()` AFTER enhancement (diagrams change height).
@@ -355,5 +403,6 @@ is covered by `tests/test_package.py`.
 
 Runtime deps (system packages): `python3-gi`, `gir1.2-gtk-4.0`, `gir1.2-webkit-6.0`,
 `python3-markdown-it`, `python3-mdit-py-plugins`, `python3-markdown`, `python3-pygments`.
-Recommends: `pandoc`.
+Recommends: `pandoc`. Suggests: `asciidoctor` (both CI test jobs install it, so the
+Asciidoctor tests run against 2.0.20 and the newest release's version).
 Build deps: `debhelper dh-python pybuild-plugin-pyproject python3-all python3-setuptools`.

@@ -1,11 +1,17 @@
 """Full-page assembly."""
 
+import re
+from pathlib import Path
+
+from md_viewer import document
 from md_viewer.document import (
     CONTENT_SECURITY_POLICY,
     REMOTE_IMAGES_POLICY,
+    asciidoc_css,
     build_page,
     build_source_page,
     build_theme_preview,
+    render_asciidoc_document,
     render_document,
 )
 from md_viewer.highlight import Themes, theme_colours
@@ -106,6 +112,11 @@ def test_source_page_shows_the_markdown_highlighted():
     assert "markdown-body" not in page
 
 
+def test_plain_source_page_shows_asciidoc_as_text():
+    page = build_source_page("= Hi <b>\n# not a heading\n", "t", plain=True)
+    assert '<pre class="highlight source"><code>= Hi &lt;b&gt;\n# not a heading\n</code></pre>' in page
+
+
 def test_source_page_cannot_inject_markup():
     page = build_source_page("</code></pre><script>alert(1)</script>", "t")
     assert "<script>" not in page
@@ -123,3 +134,62 @@ def test_theme_preview_shows_both_themes():
     assert page.count('<pre class="highlight">') == 2
     assert theme_colours("monokai")[0] in page
     assert theme_colours("fruity")[0] in page
+
+
+def test_markdown_pages_have_no_asciidoc_css():
+    assert asciidoc_css() not in render_document("# Hi", "gfm", "", "t").page
+
+
+# Asciidoctor's page ids. The TOC (#toc / #toctitle) sits in the header or the content.
+_ASCIIDOC_SCOPE_RE = re.compile(r"(?::where\()?#(?:header|content|footnotes|toc|toctitle)\b")
+_CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
+_CSS_INNERMOST_RULE_RE = re.compile(r"([^{}]+)\{[^{}]*\}")  # inside @media too
+
+
+def _selectors(selector_list: str) -> list[str]:
+    """Split at top-level commas only (not those inside :is(…) / :where(…))."""
+    selectors, depth, start = [], 0, 0
+    for i, char in enumerate(selector_list):
+        depth += {"(": 1, ")": -1}.get(char, 0)
+        if char == "," and depth == 0:
+            selectors.append(selector_list[start:i].strip())
+            start = i + 1
+    selectors.append(selector_list[start:].strip())
+    return selectors
+
+
+def test_asciidoc_css_rules_are_scoped_to_asciidoctor_ids():
+    css = _CSS_COMMENT_RE.sub("", asciidoc_css())
+    selectors = [s for m in _CSS_INNERMOST_RULE_RE.finditer(css) for s in _selectors(m.group(1))]
+    assert len(selectors) > 50  # the rules were found at all
+    assert [s for s in selectors if not _ASCIIDOC_SCOPE_RE.match(s)] == []
+
+
+def test_asciidoc_document_assembly(monkeypatch):
+    seen = {}
+
+    def fake_render(text, base_dir):
+        seen["args"] = (text, base_dir)
+        return (
+            '<div id="header"><h1>T</h1></div><div id="content">'
+            '<p><span class="math inline" data-notation="asciimath">sqrt(x)</span></p>'
+            '<pre class="highlight"><code class="language-python">x = 1</code></pre></div>'
+        )
+
+    monkeypatch.setattr(document, "render_asciidoc", fake_render)
+    rendered = render_asciidoc_document("= T", Path("/docs"), "MY-STYLE{}", "t")
+    assert seen["args"] == ("= T", Path("/docs"))
+    page = rendered.page
+    assert "AsciiDoc block styling" in page
+    assert page.index("task-list-item") < page.index("AsciiDoc block styling") < page.index("MY-STYLE")
+    assert '<span class="n">x</span>' in page  # highlighted
+    assert '<h1 id="t">T</h1>' in page  # heading ids added
+    assert rendered.headings[0].text == "T"
+    assert rendered.has_math
+    assert rendered.has_asciimath
+    assert "katex" in page  # KaTeX CSS inlined for the math
+
+
+def test_format_css_comes_before_style_css():
+    page = build_page("", "MY-STYLE{}", "t", format_css="FORMAT-CSS{}")
+    assert page.index("FORMAT-CSS") < page.index("MY-STYLE")
