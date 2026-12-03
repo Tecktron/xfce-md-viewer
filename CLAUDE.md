@@ -386,9 +386,10 @@ Publishing a GitHub release triggers `.github/workflows/build-deb.yml`,
 which attaches the .deb.
 
 **PPA (`tools/ppa-release.sh`, steps in CONTRIBUTING.md "Releasing"):** checks
-(main, clean tree, versions agree, noble + Tecktron maintainer, GPG key, ruff,
-tests on system Python, appstreamcli + desktop-file-validate) → stamps TODAY's date into the top changelog trailer and
-the metainfo `<release>` (Craig's choice: release date = day of the run) →
+(main, clean tree, versions agree, man page `.TH` form, noble + Tecktron maintainer,
+GPG key, ruff, tests on system Python, appstreamcli + desktop-file-validate) → stamps
+TODAY's date into the top changelog trailer and the metainfo `<release>`, and the
+month into the man page `.TH` line (Craig's choice: release date = day of the run) →
 commits "Release X.Y.Z" + annotated tag (reused if already on HEAD; another
 commit → abort) → `git archive HEAD` into `build/ppa/` → `debuild -S -sa` →
 `lintian --pedantic` (fails on E:) → y/N → `dput`. Uploads noble only; the other
