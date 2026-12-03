@@ -79,17 +79,19 @@ and to GitHub releases.
    `Tecktron Studios <software@tecktron.net>` — copy the previous entry's
    trailer line), and a new `<release>` at the top of
    `data/net.tecktron.md_viewer.metainfo.xml`. The dates don't matter yet.
-   Also update the version and month in the `.TH` line of `data/md-viewer.1`.
+   Also update the version in the `.TH` line of `data/md-viewer.1` (the
+   script stamps its month).
    Open a pull request (`main` is protected: changes need a PR with passing CI)
    and merge it; the remaining steps run on `main`.
 2. **Try it:** `tools/ppa-release.sh --dry-run` runs the checks, builds an
    unsigned source package from `HEAD` in `build/ppa/` and runs lintian.
    Nothing in the repo changes.
 3. **Release:** `tools/ppa-release.sh` runs the same checks, stamps today's date
-   into the changelog and metainfo, commits "Release X.Y.Z", tags `X.Y.Z`,
-   builds and signs the source package (GPG key for `software@tecktron.net`),
-   runs lintian and asks before uploading with `dput`. If the upload fails or
-   you answer no, run it again: a tag already on `HEAD` is reused.
+   into the changelog and metainfo (and the month into the man page), commits
+   "Release X.Y.Z", tags `X.Y.Z`, builds and signs the source package (GPG key
+   for `software@tecktron.net`), runs lintian and asks before uploading with
+   `dput`. If the upload fails or you answer no, run it again: a tag already on
+   `HEAD` is reused.
 4. **Push:** `git push origin main && git push origin X.Y.Z`. Pushing the
    "Release X.Y.Z" commit straight to `main` needs the repository admin role,
    which may bypass the branch rules. Tags can't be moved or deleted once
